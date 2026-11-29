@@ -51,6 +51,8 @@ export async function syncSubscription(sub: DodoSubscription): Promise<'updated'
   if (!user) return 'ignored';
   // A late event about an old, ended subscription must not downgrade a newer one.
   if (user.billingSubscriptionId && user.billingSubscriptionId !== sub.subscription_id && !keepsAccess(sub.status)) return 'ignored';
-  await db.user.update({ where: { id: user.id }, data: userBillingState(sub) });
+  const state = userBillingState(sub);
+  // A paid subscription replaces any beta trial.
+  await db.user.update({ where: { id: user.id }, data: { ...state, ...(state.plan !== 'free' ? { trialEndsAt: null } : {}) } });
   return 'updated';
 }

@@ -10,18 +10,25 @@ datasource db {
 
 /// A customer account. Signs in with an emailed magic link (no passwords).
 model User {
-  id                    String    @id @default(cuid())
-  email                 String    @unique
-  createdAt             DateTime  @default(now())
+  id                    String     @id @default(cuid())
+  email                 String     @unique
+  createdAt             DateTime   @default(now())
   /// free | monitor | agency
-  plan                  String    @default("free")
+  plan                  String     @default("free")
   subscriptionStatus    String?
-  billingSubscriptionId String?   @unique
+  billingSubscriptionId String?    @unique
   billingCustomerId     String?
   /// Bumping this signs the user out everywhere.
-  sessionVersion        Int       @default(0)
+  sessionVersion        Int        @default(0)
   /// Agency white-label: shown on PDF reports instead of "AskRank".
   agencyName            String?
+  /**
+   * Beta trial: plan is set to the invite's plan until this time, then back to free unless they subscribed.
+   */
+  trialEndsAt           DateTime?
+  invitedVia            String?
+  feedbackAskedAt       DateTime?
+  feedback              Feedback[]
   stores                Store[]
   scans                 Scan[]
   purchases             Purchase[]
@@ -87,20 +94,20 @@ model Scan {
 
 /// A store a paying customer tracks weekly.
 model Store {
-  id         String       @id @default(cuid())
-  userId     String
-  user       User         @relation(fields: [userId], references: [id], onDelete: Cascade)
-  domain     String
-  name       String
-  niche      String?
+  id          String       @id @default(cuid())
+  userId      String
+  user        User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  domain      String
+  name        String
+  niche       String?
   /// Next time the weekly monitor should run this store
-  nextRunAt  DateTime     @default(now())
-  lastRunAt  DateTime?
+  nextRunAt   DateTime     @default(now())
+  lastRunAt   DateTime?
   /// Last time the customer pressed "Run now" (limited to once a day)
   manualRunAt DateTime?
-  createdAt  DateTime     @default(now())
-  scans      Scan[]
-  fixes      ContentFix[]
+  createdAt   DateTime     @default(now())
+  scans       Scan[]
+  fixes       ContentFix[]
 
   @@unique([userId, domain])
   @@index([nextRunAt])
@@ -149,4 +156,45 @@ model RateLimit {
   key       String   @id
   count     Int      @default(0)
   expiresAt DateTime
+}
+
+/**
+ * Beta invite links (/beta/CODE): a free trial of a paid plan for a hand-picked store owner.
+ */
+model BetaInvite {
+  id         String    @id @default(cuid())
+  code       String    @unique
+  /**
+   * Who it's for, e.g. "Acme Candles (acmecandles.com)". Only you see this.
+   */
+  label      String
+  plan       String    @default("monitor")
+  days       Int       @default(7)
+  maxUses    Int       @default(1)
+  uses       Int       @default(0)
+  expiresAt  DateTime
+  redeemedBy String?
+  redeemedAt DateTime?
+  createdAt  DateTime  @default(now())
+}
+
+/**
+ * Beta feedback: rating, what it solved, what it didn't.
+ */
+model Feedback {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  rating    Int
+  solved    String
+  notSolved String
+  wouldPay  String
+  comments  String   @default("")
+  /**
+   * May we quote this (first name + store) on the website?
+   */
+  canQuote  Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  @@index([userId])
 }

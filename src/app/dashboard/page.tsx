@@ -3,13 +3,14 @@ import { db } from '@/lib/db';
 import { requireUser } from '@/lib/auth';
 import { limitsFor } from '@/lib/monitor';
 import { AddStoreForm, AgencyNameForm } from '@/components/dashboard/forms';
+import { onTrial, trialDaysLeft } from '@/lib/beta';
 
 export const dynamic = 'force-dynamic';
 export const metadata = { title: 'Dashboard | AskRank' };
 
 const PLAN_NAME: Record<string, string> = { free: 'Free', monitor: 'Weekly Monitor', agency: 'Agency' };
 
-export default async function Dashboard({ searchParams }: { searchParams: Promise<{ subscribed?: string; changed?: string; error?: string }> }) {
+export default async function Dashboard({ searchParams }: { searchParams: Promise<{ subscribed?: string; changed?: string; error?: string; trial?: string }> }) {
   const user = await requireUser('/dashboard');
   const q = await searchParams;
   const limits = limitsFor(user);
@@ -30,6 +31,8 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
   if (q.subscribed) notice = user.plan === 'free' ? 'Payment received. Your plan activates as soon as the payment is confirmed. Refresh in a minute.' : `Your ${PLAN_NAME[user.plan]} plan is active. Add your store below.`;
   if (q.changed) notice = 'Plan change requested. It applies as soon as the payment for the difference is confirmed.';
   if (q.error) notice = 'Something went wrong with billing. Please try again or contact us.';
+  if (q.trial) notice = `Your free ${PLAN_NAME[user.plan] || 'trial'} is active. Add your store below to run your first scan.`;
+  const trial = onTrial(user);
 
   return (
     <div className="max-w-5xl mx-auto px-4 sm:px-6 py-10 space-y-8">
@@ -47,7 +50,13 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
       <section className="p-6 rounded-2xl bg-slate-900/60 border border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <div className="text-[11px] uppercase text-slate-400 font-semibold">Plan</div>
-          <div className="text-lg font-black text-white">{PLAN_NAME[user.plan] || user.plan}</div>
+          <div className="text-lg font-black text-white">{PLAN_NAME[user.plan] || user.plan}{trial ? ' (free trial)' : ''}</div>
+          {trial && (
+            <div className="text-xs text-emerald-300 mt-1">
+              Trial ends in {trialDaysLeft(user)} day{trialDaysLeft(user) === 1 ? '' : 's'}. Keep it by choosing a plan; nothing is charged otherwise.{' '}
+              <Link href="/feedback" className="underline">Tell us what you think</Link>
+            </div>
+          )}
           {user.subscriptionStatus && user.plan !== 'free' && user.subscriptionStatus !== 'active' && (
             <div className="text-xs text-amber-300 mt-1">Subscription status: {user.subscriptionStatus}. Update your payment method to keep access.</div>
           )}
@@ -60,7 +69,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
             </form>
           )}
           <Link href="/pricing" className="px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-bold">
-            {user.plan === 'free' ? 'See plans' : 'Change plan'}
+            {user.plan === 'free' ? 'See plans' : trial ? 'Subscribe' : 'Change plan'}
           </Link>
         </div>
       </section>

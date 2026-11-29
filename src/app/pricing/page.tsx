@@ -1,6 +1,7 @@
 import PricingTable from '@/components/PricingTable';
 import { getUser } from '@/lib/auth';
 import type { PlanId } from '@/lib/plans';
+import { onTrial } from '@/lib/beta';
 
 export const metadata = { title: 'Pricing | AskRank' };
 
@@ -39,7 +40,7 @@ export default async function PricingPage({ searchParams }: { searchParams: Prom
         <p className="text-sm text-slate-400 mt-4">Start with a free scan. Pay once for a Deep Audit, or track your AI visibility every week.</p>
         {error && ERRORS[error] && <p className="mt-6 p-3 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-300 text-sm">{ERRORS[error]}</p>}
       </div>
-      <PricingTable currentPlan={(user?.plan as PlanId) || 'free'} defaultCurrency={currency === 'INR' ? 'INR' : 'USD'} />
+      <PricingTable currentPlan={user && !onTrial(user) ? (user.plan as PlanId) : 'free'} defaultCurrency={currency === 'INR' ? 'INR' : 'USD'} />
       <div className="max-w-3xl mx-auto mt-20 pt-12 border-t border-slate-800">
         <h2 className="text-xl font-black text-white text-center mb-8">Questions</h2>
         <div className="space-y-4">

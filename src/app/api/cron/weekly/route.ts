@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/db';
 import { runWeekly } from '@/lib/monitor';
 import { intEnv } from '@/lib/util';
+import { runTrialChores } from '@/lib/beta';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 300;
@@ -20,6 +21,11 @@ export async function GET(req: NextRequest) {
   if (!secret || req.headers.get('authorization') !== `Bearer ${secret}`) {
     return NextResponse.json({ error: 'unauthorized' }, { status: 401 });
   }
+  // Beta trials first: end expired ones (so their stores aren't run) and ask for feedback.
+  const trials = await runTrialChores().catch((e) => {
+    console.error('trial chores failed', e);
+    return null;
+  });
   const started = Date.now();
   const parallel = intEnv('CRON_PARALLEL', 4);
   const ran: string[] = [];
@@ -45,5 +51,5 @@ export async function GET(req: NextRequest) {
   // Clean up expired rate-limit rows and sign-in tokens while we're here.
   await db.rateLimit.deleteMany({ where: { expiresAt: { lt: new Date() } } });
   await db.loginToken.deleteMany({ where: { expiresAt: { lt: new Date(Date.now() - 86_400_000) } } });
-  return NextResponse.json({ ran, remaining });
+  return NextResponse.json({ ran, remaining, trials });
 }

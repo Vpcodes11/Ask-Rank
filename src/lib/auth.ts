@@ -3,6 +3,7 @@ import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { SignJWT, jwtVerify } from 'jose';
 import { db } from './db';
+import { expireTrialIfDue } from './beta';
 
 const COOKIE = 'ar_session';
 
@@ -47,7 +48,7 @@ export async function getUser() {
   if (!s) return null;
   const user = await db.user.findUnique({ where: { id: s.id } });
   if (!user || user.sessionVersion !== s.sv) return null;
-  return user;
+  return expireTrialIfDue(user);
 }
 
 /** For pages: the signed-in user, or a redirect to /login. */
